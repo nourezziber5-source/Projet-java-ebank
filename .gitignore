@@ -31,3 +31,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+data/
+
+### Angular ###
+node_modules/
+angular-front/dist/
+angular-front/.angular/
