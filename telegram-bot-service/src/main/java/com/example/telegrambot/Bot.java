@@ -27,7 +27,7 @@ public class Bot {
     @Value("${AI_ALLOWED_CHAT_IDS:}")
     private List<String> aiAllowed;
 
-    public Bot(Agent agent, @Value("${TELEGRAM_BOT_TOKEN}") String token,
+    public Bot(Agent agent, @Value("${TELEGRAM_BOT_TOKEN:}") String token,
                @Value("${BOT_CLIENT_SECRET:local-demo-secret}") String secret) {
         this.agent = agent;
         this.token = token;
@@ -36,6 +36,7 @@ public class Bot {
 
     @Scheduled(fixedDelay = 1000)
     void poll() {
+        if (token.isBlank()) return; // Telegram is optional
         JsonNode updates = http.get()
                 .uri("https://api.telegram.org/bot" + token + "/getUpdates?timeout=20&offset=" + offset)
                 .retrieve().body(JsonNode.class);
