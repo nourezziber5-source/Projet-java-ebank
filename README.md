@@ -1,24 +1,28 @@
-# E-Bank, Part 1
+# E-Bank
 
 Requirements: JDK 21. Run each command in its own terminal, in this order,
 waiting for each service to start (Windows: use `mvnw.cmd`).
 
+Start Keycloak and Kafka first (the services check Keycloak tokens):
+
+    docker compose up -d
     ./mvnw -pl config-service spring-boot:run
     ./mvnw -pl discovery-service spring-boot:run
     ./mvnw -pl customer-service spring-boot:run
     ./mvnw -pl ebank-service spring-boot:run
     ./mvnw -pl gateway-service spring-boot:run
 
-## Tests
+## Manual checks
 - Eureka: http://localhost:8761
+All API calls need a Bearer token (see "Get a token" below).
 - Customers: http://localhost:9999/CUSTOMER-SERVICE/customers
 - Accounts: http://localhost:9999/EBANK-SERVICE/accounts
 - Swagger: http://localhost:8056/swagger-ui.html and http://localhost:8057/swagger-ui.html
 - Circuit breaker: stop customer-service, reload accounts: the customer shows "Not available".
 
 ## Credit and notifications
-1. `docker compose up -d` (Kafka and Keycloak).
-2. Restart config-service, then start credit-service and notification-service.
+1. Keep `docker compose` running.
+2. Start credit-service and notification-service.
 
 Demo users (password 1234, local demo only): client1, client2, advisor.
 
@@ -37,7 +41,7 @@ Notifications (client): http://localhost:9999/NOTIFICATION-SERVICE/notifications
 ## Telegram bot (MCP)
 1. Recreate Keycloak so the new realm settings load: `docker compose up -d --force-recreate keycloak`.
    Demo user IDs change, so also delete the `data` folders before restarting.
-2. Set TELEGRAM_BOT_TOKEN (IntelliJ: Run configuration, Environment variables).
+2. Optional: set TELEGRAM_BOT_TOKEN (IntelliJ: Run configuration, Environment variables).
 3. Start telegram-bot-service after credit-service.
 4. As client1: POST http://localhost:9999/CREDIT-SERVICE/credits/telegram-code with the Bearer token.
 5. In Telegram: /link CODE, then /credit, amount, months, YES. Use /status to follow it.
@@ -64,3 +68,11 @@ telegram-bot-service for the Assistant page). Log in with client1 / client2 / ad
 - everyone: accounts list (customer shown as "Not available" if customer-service is down) and the AI assistant
 
 The gateway allows CORS for http://localhost:4200 (config-service, gateway-service.properties).
+
+## Tests
+    ./mvnw verify
+    cd angular-front && npm test -- --watch=false
+
+## Security
+Customers and accounts require a token. Only an advisor can add or delete customers.
+If Keycloak already exists, recreate it: `docker compose up -d --force-recreate keycloak`.
