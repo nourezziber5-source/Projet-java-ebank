@@ -18,7 +18,11 @@ export class Auth {
 
   constructor(private http: HttpClient) {}
 
-  get accessToken(): string | null { return this.loggedIn() ? this.token() : null; }
+  get accessToken(): string | null {
+    // Checked on every call: the loggedIn signal is not recomputed when time passes
+    const c = this.claims();
+    return c && c.exp * 1000 > Date.now() ? this.token() : null;
+  }
   hasRole(role: string): boolean { return this.roles().includes(role); }
 
   async login(username: string, password: string): Promise<void> {
