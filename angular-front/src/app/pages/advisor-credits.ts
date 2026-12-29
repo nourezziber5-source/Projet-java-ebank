@@ -63,7 +63,10 @@ export class AdvisorCredits {
   constructor() { this.refresh(); }
 
   refresh() {
-    this.http.get<Credit[]>(`${API}/CREDIT-SERVICE/credits`).subscribe(c => this.credits.set(c));
+    this.http.get<Credit[]>(`${API}/CREDIT-SERVICE/credits`).subscribe({
+      next: c => this.credits.set(c),
+      error: () => this.message.set('Could not load credit requests.')
+    });
     this.loadStats();
   }
 

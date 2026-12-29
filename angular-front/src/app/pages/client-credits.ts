@@ -58,8 +58,14 @@ export class ClientCredits {
   constructor() { this.refresh(); }
 
   refresh() {
-    this.http.get<Credit[]>(`${API}/CREDIT-SERVICE/credits/mine`).subscribe(c => this.credits.set(c));
-    this.http.get<Notification[]>(`${API}/NOTIFICATION-SERVICE/notifications`).subscribe(n => this.notifications.set(n));
+    this.http.get<Credit[]>(`${API}/CREDIT-SERVICE/credits/mine`).subscribe({
+      next: c => this.credits.set(c),
+      error: () => this.message.set('Could not load your requests.')
+    });
+    this.http.get<Notification[]>(`${API}/NOTIFICATION-SERVICE/notifications`).subscribe({
+      next: n => this.notifications.set(n),
+      error: () => this.message.set('Could not load notifications.')
+    });
   }
 
   submit() {
