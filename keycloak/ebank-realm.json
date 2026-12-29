@@ -1,6 +1,7 @@
 {
   "realm": "ebank",
   "enabled": true,
+  "accessTokenLifespan": 1800,
   "roles": {
     "realm": [
       {
