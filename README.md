@@ -12,6 +12,24 @@ Start Keycloak and Kafka first (the services check Keycloak tokens):
     ./mvnw -pl ebank-service spring-boot:run
     ./mvnw -pl gateway-service spring-boot:run
 
+## Screenshots
+Taken from the running application, with demo data.
+
+### Sign in
+![Sign in](docs/screenshots/01-login.png)
+
+### Accounts
+![Accounts](docs/screenshots/02-accounts.png)
+
+### Client: credit request and notification
+![Client credits](docs/screenshots/03-client-credits.png)
+
+### Advisor: pending request
+![Pending request](docs/screenshots/04-advisor-pending.png)
+
+### Advisor: decision and statistics
+![Decision](docs/screenshots/05-advisor-decision.png)
+
 ## Manual checks
 - Eureka: http://localhost:8761
 All API calls need a Bearer token (see "Get a token" below).
