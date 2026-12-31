@@ -65,7 +65,7 @@ Captures prises sur l'application lancée, avec les données de démonstration.
 flowchart LR
     front[Angular :4200] --> gateway[gateway-service :9999]
     front --> keycloak[Keycloak :8180]
-    front --> bot[telegram-bot-service :8070]
+    gateway --> bot[telegram-bot-service :8070]
     gateway --> customer[customer-service :8056]
     gateway --> ebank[ebank-service :8057]
     gateway --> credit[credit-service :8068]
@@ -177,6 +177,7 @@ Toutes les routes passent par la gateway (http://localhost:9999) et demandent un
 | PUT | `/CREDIT-SERVICE/credits/{reference}/decision` | Conseiller |
 | GET | `/CREDIT-SERVICE/credits/stats?from=2026-12-01&to=2026-12-31` | Conseiller |
 | GET | `/NOTIFICATION-SERVICE/notifications` | Client |
+| GET | `/TELEGRAM-BOT-SERVICE/chat?question=...` | Connecté |
 
 Obtenir un jeton :
 
@@ -197,6 +198,8 @@ Exemples de corps de requête :
 ```json
 { "accepted": true, "reason": "Revenus stables" }
 ```
+
+Collection Postman : importer `postman/e-bank.postman_collection.json`, puis lancer les dossiers dans l'ordre. Les requêtes « Login » enregistrent le jeton automatiquement.
 
 Swagger : http://localhost:8056/swagger-ui.html (clients) et http://localhost:8057/swagger-ui.html (comptes).
 
@@ -224,6 +227,7 @@ Demander un crédit depuis Telegram :
 ## Sécurité
 
 - Chaque service métier vérifie lui-même le jeton Keycloak et les rôles.
+- L'assistant demande un jeton et garde une conversation séparée par utilisateur.
 - Un client ne voit que ses propres demandes et notifications.
 - Seul un conseiller peut ajouter ou supprimer un client de la banque.
 - Les outils MCP sont réservés au compte technique du bot.
