@@ -74,7 +74,10 @@ export class AdvisorCredits {
     const params: Record<string, string> = {};
     if (this.from) params['from'] = this.from;
     if (this.to) params['to'] = this.to;
-    this.http.get<Stats>(`${API}/CREDIT-SERVICE/credits/stats`, { params }).subscribe(s => this.stats.set(s));
+    this.http.get<Stats>(`${API}/CREDIT-SERVICE/credits/stats`, { params }).subscribe({
+      next: s => this.stats.set(s),
+      error: () => this.message.set('Could not load the statistics.')
+    });
   }
 
   decide(c: Credit, accepted: boolean) {

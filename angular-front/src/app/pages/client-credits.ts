@@ -77,7 +77,10 @@ export class ClientCredits {
 
   telegramCode() {
     this.http.post<{ code: string }>(`${API}/CREDIT-SERVICE/credits/telegram-code`, {})
-      .subscribe(r => this.code.set(r.code));
+      .subscribe({
+        next: r => this.code.set(r.code),
+        error: () => this.message.set('Could not get a Telegram code.')
+      });
   }
 
   badge(status: string) {
