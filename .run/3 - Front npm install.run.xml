@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="3 - Front npm install" type="js.build_tools.npm">
+    <package-json value="$PROJECT_DIR$/angular-front/package.json" />
+    <command value="install" />
+    <node-interpreter value="project" />
+    <envs>
+      <env name="NG_CLI_ANALYTICS" value="false" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>

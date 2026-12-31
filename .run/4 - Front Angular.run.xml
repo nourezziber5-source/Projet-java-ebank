@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="4 - Front Angular" type="js.build_tools.npm">
+    <package-json value="$PROJECT_DIR$/angular-front/package.json" />
+    <command value="run" />
+    <scripts>
+      <script value="start" />
+    </scripts>
+    <node-interpreter value="project" />
+    <envs>
+      <env name="NG_CLI_ANALYTICS" value="false" />
+    </envs>
+    <method v="2" />
+  </configuration>
+</component>
