@@ -51,6 +51,14 @@ Captures prises sur l'application lancée, avec les données de démonstration.
 
 ![Décision et statistiques](docs/screenshots/05-advisor-decision.png)
 
+### Eureka : services enregistrés
+
+![Services enregistrés dans Eureka](docs/screenshots/06-eureka.png)
+
+### Swagger : API des clients
+
+![Swagger de customer-service](docs/screenshots/07-swagger.png)
+
 ## Architecture
 
 ```mermaid
