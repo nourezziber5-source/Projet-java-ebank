@@ -5,6 +5,8 @@ import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,10 +28,9 @@ public class Agent {
                 .call().content();
     }
 
-    // Local test only: the service listens on 127.0.0.1
-    @CrossOrigin(origins = "http://localhost:4200")
+    // Called through the gateway: each user keeps a separate conversation
     @GetMapping("/chat")
-    public String chat(@RequestParam String question) {
-        return ask("rest", question);
+    public String chat(@RequestParam String question, @AuthenticationPrincipal Jwt jwt) {
+        return ask("web-" + jwt.getSubject(), question);
     }
 }
