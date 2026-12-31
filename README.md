@@ -1,96 +1,243 @@
 # E-Bank
 
-Requirements: JDK 21. Run each command in its own terminal, in this order,
-waiting for each service to start (Windows: use `mvnw.cmd`).
+Application bancaire en architecture microservices : consultation des comptes, demandes de crédit traitées par un conseiller, notifications et assistant IA.
 
-Start Keycloak and Kafka first (the services check Keycloak tokens):
+**Auteur : nourezziber5**
 
-    docker compose up -d
-    ./mvnw -pl config-service spring-boot:run
-    ./mvnw -pl discovery-service spring-boot:run
-    ./mvnw -pl customer-service spring-boot:run
-    ./mvnw -pl ebank-service spring-boot:run
-    ./mvnw -pl gateway-service spring-boot:run
+![Build](https://github.com/nourezziber5-source/Projet-java-ebank/actions/workflows/build.yml/badge.svg)
 
-## Screenshots
-Taken from the running application, with demo data.
+## Sommaire
 
-### Sign in
-![Sign in](docs/screenshots/01-login.png)
+- [Fonctionnalités](#fonctionnalités)
+- [Captures de l'application](#captures-de-lapplication)
+- [Architecture](#architecture)
+- [Technologies](#technologies)
+- [Démarrage](#démarrage)
+- [API](#api)
+- [Assistant IA et bots](#assistant-ia-et-bots)
+- [Sécurité](#sécurité)
+- [Tests](#tests)
+- [En cas de problème](#en-cas-de-problème)
 
-### Accounts
-![Accounts](docs/screenshots/02-accounts.png)
+## Fonctionnalités
 
-### Client: credit request and notification
-![Client credits](docs/screenshots/03-client-credits.png)
+| Profil | Ce qu'il peut faire |
+|---|---|
+| Client | Voir les comptes, demander un crédit, suivre ses demandes, recevoir une notification après la décision, lier son compte Telegram |
+| Conseiller | Voir toutes les demandes, les accepter ou les refuser avec un motif, consulter les statistiques par période |
+| Tous | Se connecter avec Keycloak, interroger l'assistant IA |
 
-### Advisor: pending request
-![Pending request](docs/screenshots/04-advisor-pending.png)
+## Captures de l'application
 
-### Advisor: decision and statistics
-![Decision](docs/screenshots/05-advisor-decision.png)
+Captures prises sur l'application lancée, avec les données de démonstration.
 
-## Manual checks
-- Eureka: http://localhost:8761
-All API calls need a Bearer token (see "Get a token" below).
-- Customers: http://localhost:9999/CUSTOMER-SERVICE/customers
-- Accounts: http://localhost:9999/EBANK-SERVICE/accounts
-- Swagger: http://localhost:8056/swagger-ui.html and http://localhost:8057/swagger-ui.html
-- Circuit breaker: stop customer-service, reload accounts: the customer shows "Not available".
+### Connexion
 
-## Credit and notifications
-1. Keep `docker compose` running.
-2. Start credit-service and notification-service.
+![Page de connexion](docs/screenshots/01-login.png)
 
-Demo users (password 1234, local demo only): client1, client2, advisor.
+### Liste des comptes
 
-Get a token (POST, x-www-form-urlencoded) from
-http://localhost:8180/realms/ebank/protocol/openid-connect/token
-with grant_type=password, client_id=ebank-angular, username, password.
+![Liste des comptes](docs/screenshots/02-accounts.png)
 
-Send it as a Bearer token to http://localhost:9999/CREDIT-SERVICE:
-- POST /credits {"amount":50000,"months":24} (client)
-- GET /credits/mine (client), GET /credits (advisor)
-- PUT /credits/{reference}/decision {"accepted":true,"reason":"Stable income"} (advisor)
-- GET /credits/stats?from=2026-12-01&to=2026-12-31 (advisor)
+### Client : demande de crédit et notification
 
-Notifications (client): http://localhost:9999/NOTIFICATION-SERVICE/notifications
+![Demande de crédit et notification](docs/screenshots/03-client-credits.png)
 
-## Telegram bot (MCP)
-1. Recreate Keycloak so the new realm settings load: `docker compose up -d --force-recreate keycloak`.
-   Demo user IDs change, so also delete the `data` folders before restarting.
-2. Optional: set TELEGRAM_BOT_TOKEN (IntelliJ: Run configuration, Environment variables).
-3. Start telegram-bot-service after credit-service.
-4. As client1: POST http://localhost:9999/CREDIT-SERVICE/credits/telegram-code with the Bearer token.
-5. In Telegram: /link CODE, then /credit, amount, months, YES. Use /status to follow it.
+### Conseiller : demande en attente
 
-## AI agent (Telegram, Discord, REST)
-Environment variables of TelegramBotApplication:
-OPENAI_API_KEY, TELEGRAM_BOT_TOKEN, AI_ALLOWED_CHAT_IDS (send /id to the bot to get yours),
-and optionally DISCORD_BOT_TOKEN (enable Message Content Intent) and DISCORD_ALLOWED_USER_IDS.
+![Demande en attente](docs/screenshots/04-advisor-pending.png)
 
-Start customer-service and ebank-service before the bot.
-REST test: http://localhost:8070/chat?question=List%20the%20customers
+### Conseiller : décision et statistiques
 
-## Angular front end
-Requirements: Node 22 and the Angular CLI (installed by `npm install`).
+![Décision et statistiques](docs/screenshots/05-advisor-decision.png)
 
-    cd angular-front
-    npm install
-    npm start        # http://localhost:4200
+## Architecture
 
-Start everything else first (Keycloak, config, discovery, customer, ebank, gateway, credit, notification;
-telegram-bot-service for the Assistant page). Log in with client1 / client2 / advisor (password 1234).
-- client: request a credit, see own requests and notifications, get a Telegram link code
-- advisor: see all requests, accept or reject with a reason, statistics by date range
-- everyone: accounts list (customer shown as "Not available" if customer-service is down) and the AI assistant
+```mermaid
+flowchart LR
+    front[Angular :4200] --> gateway[gateway-service :9999]
+    front --> keycloak[Keycloak :8180]
+    front --> bot[telegram-bot-service :8070]
+    gateway --> customer[customer-service :8056]
+    gateway --> ebank[ebank-service :8057]
+    gateway --> credit[credit-service :8068]
+    gateway --> notification[notification-service :8071]
+    ebank -->|OpenFeign| customer
+    credit -->|credit-events| kafka[(Kafka :9092)]
+    kafka --> notification
+    bot -->|MCP| customer
+    bot -->|MCP| ebank
+    bot -->|MCP| credit
+```
 
-The gateway allows CORS for http://localhost:4200 (config-service, gateway-service.properties).
+Les services lisent leur configuration dans `config-service` et s'enregistrent dans Eureka (`discovery-service`).
+
+| Module | Port | Rôle |
+|---|---|---|
+| `config-service` | 8888 | Configuration centralisée |
+| `discovery-service` | 8761 | Annuaire des services (Eureka) |
+| `gateway-service` | 9999 | Point d'entrée unique et CORS |
+| `customer-service` | 8056 | Clients de la banque |
+| `ebank-service` | 8057 | Comptes bancaires, avec circuit breaker vers `customer-service` |
+| `credit-service` | 8068 | Demandes de crédit, décisions et statistiques |
+| `notification-service` | 8071 | Notifications créées à partir des événements Kafka |
+| `telegram-bot-service` | 8070 | Assistant IA (web, Telegram, Discord) |
+| `angular-front` | 4200 | Interface web |
+
+## Technologies
+
+- **Backend** : Java 21, Spring Boot 4.1, Spring Cloud (Config, Eureka, Gateway, OpenFeign, Resilience4j), Spring Data JPA, H2
+- **Messagerie** : Apache Kafka
+- **Sécurité** : Keycloak, OAuth 2.0, JWT
+- **IA** : Spring AI, Model Context Protocol (MCP), OpenAI
+- **Frontend** : Angular 21, Bootstrap 5
+- **Outils** : Maven, Docker Compose, GitHub Actions, Swagger
+
+## Démarrage
+
+### Prérequis
+
+- JDK 21
+- Node.js 22
+- Docker Desktop, démarré
+
+```bash
+git clone https://github.com/nourezziber5-source/Projet-java-ebank.git
+cd Projet-java-ebank
+```
+
+### Avec IntelliJ IDEA
+
+Ouvrir le dossier du projet, attendre l'import Maven, puis :
+
+1. Dans le terminal : `docker compose up -d`
+2. Lancer **1 - Config et Eureka** et attendre que http://localhost:8761 s'ouvre
+3. Lancer **2 - Services E-Bank**
+4. Lancer **3 - Front npm install** (la première fois seulement)
+5. Lancer **4 - Front Angular**, puis ouvrir http://localhost:4200
+
+### Avec le script Windows
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-all.ps1
+cd angular-front
+npm install
+npm start
+```
+
+### À la main
+
+Lancer chaque commande dans son propre terminal, dans cet ordre, en attendant que chaque service soit prêt (sous Windows : `mvnw.cmd`).
+
+```bash
+docker compose up -d
+./mvnw -pl config-service spring-boot:run
+./mvnw -pl discovery-service spring-boot:run
+./mvnw -pl customer-service spring-boot:run
+./mvnw -pl ebank-service spring-boot:run
+./mvnw -pl credit-service spring-boot:run
+./mvnw -pl notification-service spring-boot:run
+./mvnw -pl gateway-service spring-boot:run
+```
+
+### Comptes de démonstration
+
+Mot de passe : `1234` (usage local uniquement).
+
+| Utilisateur | Rôle |
+|---|---|
+| `client1`, `client2` | Client |
+| `advisor` | Conseiller |
+
+## API
+
+Toutes les routes passent par la gateway (http://localhost:9999) et demandent un jeton Keycloak.
+
+| Méthode | Route | Accès |
+|---|---|---|
+| GET | `/CUSTOMER-SERVICE/customers` | Connecté |
+| GET | `/CUSTOMER-SERVICE/customers/{id}` | Connecté |
+| POST | `/CUSTOMER-SERVICE/customers` | Conseiller |
+| DELETE | `/CUSTOMER-SERVICE/customers/{id}` | Conseiller |
+| GET | `/EBANK-SERVICE/accounts` | Connecté |
+| GET | `/EBANK-SERVICE/accounts/{id}` | Connecté |
+| POST | `/CREDIT-SERVICE/credits` | Client |
+| GET | `/CREDIT-SERVICE/credits/mine` | Client |
+| POST | `/CREDIT-SERVICE/credits/telegram-code` | Client |
+| GET | `/CREDIT-SERVICE/credits/{reference}` | Client concerné ou conseiller |
+| GET | `/CREDIT-SERVICE/credits` | Conseiller |
+| PUT | `/CREDIT-SERVICE/credits/{reference}/decision` | Conseiller |
+| GET | `/CREDIT-SERVICE/credits/stats?from=2026-12-01&to=2026-12-31` | Conseiller |
+| GET | `/NOTIFICATION-SERVICE/notifications` | Client |
+
+Obtenir un jeton :
+
+```bash
+curl -X POST http://localhost:8180/realms/ebank/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=ebank-angular \
+  -d username=client1 -d password=1234
+```
+
+Envoyer ensuite la valeur de `access_token` dans l'en-tête `Authorization: Bearer <jeton>`.
+
+Exemples de corps de requête :
+
+```json
+{ "amount": 50000, "months": 24 }
+```
+
+```json
+{ "accepted": true, "reason": "Revenus stables" }
+```
+
+Swagger : http://localhost:8056/swagger-ui.html (clients) et http://localhost:8057/swagger-ui.html (comptes).
+
+## Assistant IA et bots
+
+`telegram-bot-service` est optionnel. Sans clé OpenAI, le reste de l'application fonctionne, mais l'assistant ne répond pas. Ces variables se définissent dans les variables d'environnement de Windows (redémarrer ensuite IntelliJ) ou dans le terminal :
+
+| Variable | Rôle |
+|---|---|
+| `OPENAI_API_KEY` | Clé OpenAI, nécessaire pour l'assistant |
+| `TELEGRAM_BOT_TOKEN` | Active le bot Telegram |
+| `AI_ALLOWED_CHAT_IDS` | Conversations Telegram autorisées à interroger l'IA (envoyer `/id` au bot pour connaître la sienne) |
+| `DISCORD_BOT_TOKEN` | Active le bot Discord (« Message Content Intent » à activer) |
+| `DISCORD_ALLOWED_USER_IDS` | Utilisateurs Discord autorisés |
+
+Ne jamais écrire une vraie clé dans les fichiers du dépôt, y compris dans `.run`.
+
+Demander un crédit depuis Telegram :
+
+1. Dans l'application, page **My credits**, cliquer sur **Get a Telegram link code**
+2. Envoyer `/link CODE` au bot (code valable 5 minutes)
+3. Envoyer `/credit`, puis le montant, la durée en mois et `YES`
+4. Suivre la demande avec `/status`
+
+## Sécurité
+
+- Chaque service métier vérifie lui-même le jeton Keycloak et les rôles.
+- Un client ne voit que ses propres demandes et notifications.
+- Seul un conseiller peut ajouter ou supprimer un client de la banque.
+- Les outils MCP sont réservés au compte technique du bot.
+- Si `customer-service` est arrêté, les comptes restent consultables et le client s'affiche « Not available ».
 
 ## Tests
-    ./mvnw verify
-    cd angular-front && npm test -- --watch=false
 
-## Security
-Customers and accounts require a token. Only an advisor can add or delete customers.
-If Keycloak already exists, recreate it: `docker compose up -d --force-recreate keycloak`.
+```bash
+./mvnw verify
+cd angular-front
+npm install
+npm test -- --watch=false
+```
+
+GitHub Actions compile et teste le backend et le frontend à chaque envoi.
+
+## En cas de problème
+
+| Symptôme | Solution |
+|---|---|
+| « Invalid username or password » avec un compte de démonstration | Recréer Keycloak : `docker compose up -d --force-recreate keycloak`, puis supprimer les dossiers `data` des services, car les identifiants changent |
+| Erreur 503 juste après le démarrage | Attendre environ 30 secondes, le temps que les services s'enregistrent dans Eureka |
+| « Port already in use » | Arrêter l'autre programme qui utilise ce port |
+| Un service démarre sur le port 8080 | `config-service` n'était pas prêt : le lancer d'abord, puis relancer le service |
+| Erreurs Lombok dans IntelliJ | Activer « Enable annotation processing » |
